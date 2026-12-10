@@ -1,0 +1,17 @@
+{
+  "name": "AstroDesk — робоче місце астролога",
+  "short_name": "AstroDesk",
+  "description": "Натальні карти, транзити, прогресії, соляри, синастрія, календар неба і база клієнтів",
+  "lang": "uk",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0c0f1e",
+  "theme_color": "#0c0f1e",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
