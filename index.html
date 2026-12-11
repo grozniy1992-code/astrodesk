@@ -6,7 +6,6 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="AstroDesk">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0c0f1e">
 <meta name="color-scheme" content="light dark">
 <link rel="manifest" href="manifest.json">
@@ -16,10 +15,44 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div id="app"></div>
+<header class="top"><div class="brand"><span class="g logo">☉</span> AstroDesk <span class="sub">натальна карта</span></div><div id="title" class="ctitle"></div></header>
+<form id="form" class="form" autocomplete="off" novalidate>
+  <label class="fld name"><span>Ім’я</span><input id="f-name" type="text" placeholder="Ім’я або позначка" maxlength="80"></label>
+  <label class="fld date"><span>Дата народження</span><input id="f-date" type="date" required min="1800-01-01" max="2100-12-31"></label>
+  <div class="fld time"><span>Час</span><input id="f-time" type="time" aria-label="Час народження"><label class="chk"><input id="f-unk" type="checkbox"> час невідомий</label></div>
+  <div class="fld cityfield"><span>Місце народження</span>
+    <input id="f-city" type="text" role="combobox" aria-expanded="false" aria-controls="sugg" aria-autocomplete="list" placeholder="Почніть вводити місто…" autocapitalize="off" spellcheck="false">
+    <ul id="sugg" role="listbox" hidden></ul></div>
+  <div class="actions"><button class="btn" type="submit">Побудувати карту</button></div>
+  <div class="cityinfo" id="cityinfo"></div>
+  <details class="more"><summary>Додатково</summary>
+    <div class="moregrid">
+      <label class="fld"><span>Система будинків</span><select id="f-hsys"><option value="P">Плацідус</option><option value="K">Кох</option><option value="O">Порфірій</option><option value="R">Регіомонтан</option><option value="C">Кампанус</option><option value="B">Алкабіцій</option><option value="T">Топоцентрична</option><option value="E">Рівнобедрена від ASC</option><option value="W">Цілі знаки</option><option value="M">Меридіанна</option></select></label>
+      <label class="fld"><span>Вузол</span><select id="f-node"><option value="true">Істинний</option><option value="mean">Середній</option></select></label>
+      <label class="fld"><span>Орбіси</span><select id="f-orb"><option value="0.7">Вузькі (×0,7)</option><option value="1" selected>Стандартні</option><option value="1.3">Широкі (×1,3)</option></select></label>
+      <label class="chk"><input id="f-minor" type="checkbox"> мінорні аспекти</label>
+      <label class="chk"><input id="f-man" type="checkbox"> ввести координати вручну</label>
+    </div>
+    <div id="manual" class="moregrid" hidden>
+      <label class="fld"><span>Широта</span><input id="f-lat" type="text" inputmode="decimal" placeholder="49.9935 або 49°59′N"></label>
+      <label class="fld"><span>Довгота</span><input id="f-lon" type="text" inputmode="decimal" placeholder="36.2304 або 36°14′E"></label>
+      <label class="fld"><span>Часовий пояс (IANA)</span><input id="f-tz" type="text" placeholder="Europe/Kyiv"></label>
+      <label class="fld"><span>Зсув від UTC, год (необов’язково)</span><input id="f-off" type="text" inputmode="decimal" placeholder="напр. 3"></label>
+    </div>
+    <button type="button" class="btn sec sm" id="b-clear">Очистити форму</button>
+  </details>
+  <div id="err" class="err" role="alert" hidden></div>
+  <div id="exnote" class="hint" hidden>Це приклад (вигадані дані). Введіть свої й натисніть «Побудувати карту».</div>
+</form>
+<main id="res" class="layout">
+  <section id="left" class="left" aria-label="Натальна карта"></section>
+  <section id="right" class="right" aria-label="Пояснення"></section>
+</main>
+<div id="empty" hidden></div>
 <script src="astro.js"></script>
 <script src="data.js"></script>
-<script src="app.js"></script>
-<script>if ('serviceWorker' in navigator && location.protocol.startsWith('http')) { navigator.serviceWorker.register('sw.js').catch(function () {}); }</script>
+<script src="cities.js"></script>
+<script src="interp.js"></script>
+<script src="main.js"></script>
 </body>
 </html>

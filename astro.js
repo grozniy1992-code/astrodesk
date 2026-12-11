@@ -697,8 +697,14 @@ function planetaryHours(rise, set, nextRise, weekday) {
 }
 
 /* ---------- часові пояси ---------- */
+const TZ_ALIAS = { 'Europe/Kyiv': 'Europe/Kiev', 'Europe/Kiev': 'Europe/Kyiv', 'Asia/Kolkata': 'Asia/Calcutta', 'Asia/Qostanay': 'Asia/Kostanay' };
+function mkFmt(tz) {
+  const opt = { hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' };
+  try { return new Intl.DateTimeFormat('en-US', Object.assign({ timeZone: tz }, opt)); }
+  catch (e) { if (TZ_ALIAS[tz]) return new Intl.DateTimeFormat('en-US', Object.assign({ timeZone: TZ_ALIAS[tz] }, opt)); throw e; }
+}
 function tzOffsetMs(tz, utcMs) {
-  const f = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' });
+  const f = mkFmt(tz);
   const p = {}; for (const x of f.formatToParts(new Date(Math.floor(utcMs / 1000) * 1000))) p[x.type] = x.value;
   const d = new Date(0); d.setUTCFullYear(+p.year, +p.month - 1, +p.day); d.setUTCHours(+p.hour % 24, +p.minute, +p.second, 0);
   return d.getTime() - Math.floor(utcMs / 1000) * 1000;
