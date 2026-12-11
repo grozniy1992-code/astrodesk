@@ -1,5 +1,5 @@
 /* AstroDesk service worker: офлайн-кеш. Для сторінок і скриптів спершу мережа, щоб оновлення з’являлися без очищення кешу. */
-const CACHE = 'astrodesk-v3';
+const CACHE = 'astrodesk-v4';
 const FILES = ['./', './index.html', './style.css', './astro.js', './data.js', './cities.js', './interp.js', './transits.js', './main.js', './manifest.json', './icon-180.png', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

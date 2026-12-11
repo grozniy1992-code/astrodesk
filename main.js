@@ -297,7 +297,8 @@ function textReport(R) {
 }
 
 /* ---------------- транзити ---------------- */
-const TR = window.Transits;
+const TR = window.Transits || { TASP: [], DEF_ORBS: {}, TBODIES: [], FASTB: [], SLOWB: [], nowJD: () => 0 };
+const TR_OK = !!window.Transits;
 let mode = 'nat', trTimer = null;
 const KEY2 = 'astrodesk.tr.v1';
 let browserTz = 'Europe/Kyiv'; try { browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone || browserTz; } catch (e) {}
@@ -451,6 +452,7 @@ function trReport() {
   return L.join('\n');
 }
 function setMode(m) {
+  if (m === 'tr' && !TR_OK) { toast('Файл transits.js не завантажено'); return; }
   mode = m; $('#m-nat').classList.toggle('on', m === 'nat'); $('#m-tr').classList.toggle('on', m === 'tr'); $('#m-nat').setAttribute('aria-pressed', m === 'nat'); $('#m-tr').setAttribute('aria-pressed', m === 'tr');
   if (!current) return;
   if (m === 'tr') { T.jd = TR.nowJD(); $('#right').innerHTML = trCtlHTML(); syncCtl(); updateTransit(); }
@@ -514,6 +516,7 @@ function submit(e) {
   catch (er) { showErr(er.message || String(er)); }
 }
 function init() {
+  window.__adMain = true;
   const f = $('#form'); f.addEventListener('submit', submit);
   const ci = $('#f-city');
   ci.addEventListener('input', () => { city = null; $('#cityinfo').textContent = ''; openSugg(ci.value); });

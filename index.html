@@ -12,10 +12,11 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
 <title>AstroDesk</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <header class="top"><div class="brand"><span class="g logo">☉</span> AstroDesk <span class="sub">натальна карта</span></div><div class="modes" role="group" aria-label="Режим"><button type="button" id="m-nat" class="on" aria-pressed="true">Натал</button><button type="button" id="m-tr" aria-pressed="false">Транзити</button></div><div id="title" class="ctitle"></div></header>
+<div id="loaderr" class="err" role="alert" hidden></div>
 <form id="form" class="form" autocomplete="off" novalidate>
   <label class="fld name"><span>Ім’я</span><input id="f-name" type="text" placeholder="Ім’я або позначка" maxlength="80"></label>
   <label class="fld date"><span>Дата народження</span><input id="f-date" type="date" required min="1800-01-01" max="2100-12-31"></label>
@@ -49,11 +50,19 @@
   <section id="right" class="right" aria-label="Пояснення"></section>
 </main>
 <div id="empty" hidden></div>
-<script src="astro.js"></script>
-<script src="data.js"></script>
-<script src="cities.js"></script>
-<script src="interp.js"></script>
-<script src="transits.js"></script>
-<script src="main.js"></script>
+<script src="astro.js?v=3"></script>
+<script src="data.js?v=3"></script>
+<script src="cities.js?v=3"></script>
+<script src="interp.js?v=3"></script>
+<script src="transits.js?v=3"></script>
+<script src="main.js?v=3"></script>
+<script>
+window.addEventListener('load', function () {
+  var need = [['Astro', 'astro.js'], ['AstroData', 'data.js'], ['CITIES_DB', 'cities.js'], ['Interp', 'interp.js'], ['Transits', 'transits.js']], miss = [];
+  need.forEach(function (n) { if (!window[n[0]]) miss.push(n[1]); });
+  if (!window.__adMain) miss.push('main.js');
+  if (miss.length) { var e = document.getElementById('loaderr'); e.hidden = false; e.textContent = 'Сторінка не завантажила файли: ' + miss.join(', ') + '. Завантажте їх у репозиторій GitHub (поруч з index.html) і оновіть сторінку з очищенням кешу.'; }
+});
+</script>
 </body>
 </html>
