@@ -179,5 +179,25 @@ const PAT = {
  kite: id => `Повітряний змій: ${id}.`
 };
 function patternText(p) { const ids = (p.ids || []).map(pn).join(', '); const f = PAT[p.type]; return f ? f(ids) : `${p.type}: ${ids}`; }
-window.Interp = { SUN, MOON, ASC, P, aspectText, planetText, balanceText, patternText, KIND };
+
+const TN = { sun: 'Сонце', moon: 'Місяць' };
+const TKIND = { conj: ['з’єднується з', 'Транзитна планета зливається з натальною точкою: тема транзиту сильно проявляється в сфері натальної точки, це початок або кульмінація етапу.'],
+ sex: ['у секстилі до', 'Можливість: події йдуть легко, якщо діяти самому й використати нагоду.'],
+ sq: ['у квадраті до', 'Напруга й виклик: з’являються перешкоди чи кризові моменти, що вимагають дії та рішень.'],
+ tri: ['у тригоні до', 'Гармонійний потік: сприятливі обставини, легкість, підтримка; важливо не змарнувати можливість.'],
+ opp: ['в опозиції до', 'Протиставлення: напруга між двома сферами, потреба в балансі; ситуації нерідко пов’язані з іншими людьми.'] };
+const SPEEDTXT = { fast: 'Швидка планета: вплив короткий, від кількох годин до кількох тижнів, це епізод або настрій.', slow: 'Повільна планета: вплив тривалий, від місяців до років, це етап життя.' };
+function transitText(a, trHouse, natHouse, extra) {
+  const pa = P[a.body] || { dom: pn(a.body), flow: 'проявлятися' }, pb = P[a.target] || { dom: pn(a.target) };
+  const k = TKIND[a.asp], fast = ['sun', 'moon', 'mercury', 'venus', 'mars'].includes(a.body);
+  const nm = { conj: 'з’єднання', sex: 'секстиль', sq: 'квадрат', tri: 'тригон', opp: 'опозицію' }[a.asp];
+  let t = `Транзитний ${pn(a.body)} утворює ${nm} з натальною точкою «${pn(a.target)}»: тема «${pa.dom}» торкається сфери «${pb.dom}». ${k[1]}`;
+  t += ' ' + SPEEDTXT[fast ? 'fast' : 'slow'];
+  if (trHouse) t += ` Транзитна планета зараз у ${trHouse}-му натальному будинку («${D.HOUSE_KW[trHouse - 1].split(',')[0]}»), тому події тяжіють до цієї сфери.`;
+  if (natHouse) t += ` Натальна точка розташована в ${natHouse}-му будинку («${D.HOUSE_KW[natHouse - 1].split(',')[0]}»).`;
+  if (a.exacts && a.exacts.length > 1) t += ` Через ретроградний рух аспект стає точним ${a.exacts.length} рази, тому тема повертається кілька разів, поки не буде опрацьована.`;
+  return t;
+}
+
+window.Interp = { transitText, SUN, MOON, ASC, P, aspectText, planetText, balanceText, patternText, KIND };
 })();

@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="top"><div class="brand"><span class="g logo">☉</span> AstroDesk <span class="sub">натальна карта</span></div><div id="title" class="ctitle"></div></header>
+<header class="top"><div class="brand"><span class="g logo">☉</span> AstroDesk <span class="sub">натальна карта</span></div><div class="modes" role="group" aria-label="Режим"><button type="button" id="m-nat" class="on" aria-pressed="true">Натал</button><button type="button" id="m-tr" aria-pressed="false">Транзити</button></div><div id="title" class="ctitle"></div></header>
 <form id="form" class="form" autocomplete="off" novalidate>
   <label class="fld name"><span>Ім’я</span><input id="f-name" type="text" placeholder="Ім’я або позначка" maxlength="80"></label>
   <label class="fld date"><span>Дата народження</span><input id="f-date" type="date" required min="1800-01-01" max="2100-12-31"></label>
@@ -53,6 +53,7 @@
 <script src="data.js"></script>
 <script src="cities.js"></script>
 <script src="interp.js"></script>
+<script src="transits.js"></script>
 <script src="main.js"></script>
 </body>
 </html>

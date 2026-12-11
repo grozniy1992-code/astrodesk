@@ -39,7 +39,7 @@ function wheel(ch, o) {
   const rot = noH ? 0 : ch.asc;
   const P = (lon, r) => { const t = (180 + (lon - rot)) * Math.PI / 180; return (C + r * Math.cos(t)).toFixed(1) + ' ' + (C - r * Math.sin(t)).toFixed(1); };
   const PX = (lon, r) => { const t = (180 + (lon - rot)) * Math.PI / 180; return [C + r * Math.cos(t), C - r * Math.sin(t)]; };
-  const R0 = 292, R1 = outer ? 264 : 258, Rb = 214, rAsp = outer ? 128 : 150, rPo = outer ? 240 : 224, rPi = outer ? 190 : 224, rDeg = 190;
+  const R0 = 292, R1 = outer ? 264 : 258, Rb = 214, rAsp = outer ? 128 : 150, rPo = outer ? 244 : 224, rPi = outer ? 190 : 224, rDeg = 190;
   const els = ['var(--fire)', 'var(--earth)', 'var(--air)', 'var(--water)'];
   let s = `<svg class="wheel" viewBox="0 0 600 600" role="img" aria-label="Колесо карти"><g font-family="var(--sans)">`;
   s += `<circle cx="${C}" cy="${C}" r="${R0}" fill="var(--surface)" stroke="var(--line)"/>`;
@@ -82,15 +82,15 @@ function wheel(ch, o) {
       const col = b.id === 'sun' ? 'var(--brass)' : b.id === 'moon' ? 'var(--muted)' : 'var(--fg)';
       s += `<g data-pl="${tag}:${b.id}" style="cursor:pointer"><line x1="${tx.toFixed(1)}" y1="${ty.toFixed(1)}" x2="${PX(dl[i], rP + (tag === 'o' ? 14 : 15))[0].toFixed(1)}" y2="${PX(dl[i], rP + (tag === 'o' ? 14 : 15))[1].toFixed(1)}" stroke="var(--muted)" stroke-width=".7" opacity=".6"/>`;
       s += `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="${outer ? 22 : 24}" fill="${tag === 'o' ? 'var(--accent)' : col}" class="g">${(D.PLANETS[b.id] || [0, '?'])[1]}${V}</text>`;
-      if (b.retro) { const [rx, ry] = PX(dl[i], rP - 17); s += `<text x="${rx.toFixed(1)}" y="${ry.toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="10" fill="var(--bad)" font-weight="700">R</text>`; }
-      if (withDeg) { const [dx, dy] = PX(dl[i], rD); const dd = Math.floor(A.norm360(b.lon) % 30); s += `<text x="${dx.toFixed(1)}" y="${dy.toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="11.5" fill="var(--muted)">${dd}°</text>`; }
+      if (b.retro) { const [rx, ry] = outer ? [x + 14, y - 11] : PX(dl[i], rP - 17); s += `<text x="${rx.toFixed(1)}" y="${ry.toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="10" fill="var(--bad)" font-weight="700">R</text>`; }
+      if (withDeg) { const [dx, dy] = PX(dl[i], rD); const L = A.norm360(b.lon) % 30, dd = Math.floor(L), mm = Math.floor((L - dd) * 60); s += `<text x="${dx.toFixed(1)}" y="${dy.toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="${withDeg === 'min' ? 9.5 : 11.5}" fill="${tag === 'o' ? 'var(--accent)' : 'var(--muted)'}">${dd}°${withDeg === 'min' ? pad(mm) + '′' : ''}</text>`; }
       s += `<rect x="${(x - 14).toFixed(1)}" y="${(y - 14).toFixed(1)}" width="28" height="28" fill="transparent"/></g>`;
     });
   };
   const nat = ch.bodies.filter(b => b.id !== 'snode' && !(o.hide || []).includes(b.id));
   const extras = (o.points || []).map(id => A.getBody(ch, id)).filter(Boolean);
-  ring(nat.concat(extras), outer ? rPi : rPo, rDeg, !outer, 'n');
-  if (outer) ring(outer.bodies.filter(b => b.id !== 'snode' && !(o.hideOuter || []).includes(b.id)), rPo, 0, false, 'o');
+  ring(nat.concat(extras), outer ? rPi : rPo, outer ? 169 : rDeg, true, 'n');
+  if (outer) ring(outer.bodies.filter(b => b.id !== 'snode' && !(o.hideOuter || []).includes(b.id)), rPo, 224, 'min', 'o');
   if (!noH) {
     [['As', ch.asc], ['Mc', ch.mc]].forEach(([t, l]) => { const [x, y] = PX(l, R0 + 0); });
     const [ax, ay] = PX(ch.asc, R0 - 3); const [mx, my] = PX(ch.mc, R0 - 3);
@@ -280,9 +280,10 @@ function rightHTML(R) {
 function render(R) {
   current = R;
   $('#res').hidden = false; $('#empty').hidden = true;
-  $('#left').innerHTML = leftHTML(R); $('#right').innerHTML = rightHTML(R);
   const f = R.f, dt = f.date.split('-').reverse().join('.');
   $('#title').innerHTML = `<b>${esc(f.name || 'Без імені')}</b> · ${dt}${f.unk ? ', час невідомий' : ' ' + esc(f.time)} · ${esc(R.label)}`;
+  if (mode === 'tr') { $('#right').innerHTML = trCtlHTML(); syncCtl(); updateTransit(); return; }
+  $('#left').innerHTML = leftHTML(R); $('#right').innerHTML = rightHTML(R);
   bindResult();
 }
 function textReport(R) {
@@ -295,6 +296,169 @@ function textReport(R) {
   return L.join('\n');
 }
 
+/* ---------------- транзити ---------------- */
+const TR = window.Transits;
+let mode = 'nat', trTimer = null;
+const KEY2 = 'astrodesk.tr.v1';
+let browserTz = 'Europe/Kyiv'; try { browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone || browserTz; } catch (e) {}
+const T = { jd: TR.nowJD(), tz: browserTz, orbs: Object.assign({}, TR.DEF_ORBS), planets: TR.TBODIES.filter(x => x !== 'moon'), aspects: TR.TASP.slice(), tg: { planets: true, angles: true, nodes: true }, period: 30, speed: 'all' };
+(function loadT() { try { const s = JSON.parse(localStorage.getItem(KEY2) || 'null'); if (s) { if (s.tz) T.tz = s.tz; if (s.orbs) Object.assign(T.orbs, s.orbs); if (Array.isArray(s.planets)) T.planets = s.planets.filter(x => TR.TBODIES.includes(x)); if (Array.isArray(s.aspects)) T.aspects = s.aspects.filter(x => TR.TASP.includes(x)); if (s.tg) Object.assign(T.tg, s.tg); if (s.period) T.period = s.period; if (s.speed) T.speed = s.speed; } } catch (e) {} })();
+function saveT() { try { localStorage.setItem(KEY2, JSON.stringify({ tz: T.tz, orbs: T.orbs, planets: T.planets, aspects: T.aspects, tg: T.tg, period: T.period, speed: T.speed })); } catch (e) {} }
+const TANAME = { conj: 'з’єднання', sex: 'секстиль', sq: 'квадрат', tri: 'тригон', opp: 'опозиція' };
+const TASYM = { conj: '☌', sex: '⚹', sq: '□', tri: '△', opp: '☍' };
+const tzOK = tz => { try { new Intl.DateTimeFormat('en', { timeZone: tz }); return true; } catch (e) { return false; } };
+const fmtDT = jd => { const t = A.jdToLocal(jd, T.tz, null); return `${pad(t.d)}.${pad(t.m)}.${t.y} ${pad(t.h)}:${pad(t.mi)}`; };
+const kindOf = asp => A.ASPECTS.find(x => x.id === asp).kind;
+function stepJD(unit, dir) {
+  if (unit === 'min1') return T.jd + dir / 1440; if (unit === 'min10') return T.jd + dir * 10 / 1440; if (unit === 'hour') return T.jd + dir / 24;
+  const t = A.jdToLocal(T.jd, T.tz, null); let y = t.y, m = t.m, d = t.d;
+  if (unit === 'day') d += dir; else if (unit === 'week') d += 7 * dir; else if (unit === 'month') m += dir; else if (unit === 'year') y += dir;
+  const u = new Date(Date.UTC(y, m - 1, 1)); const dim = new Date(Date.UTC(u.getUTCFullYear(), u.getUTCMonth() + 1, 0)).getUTCDate();
+  const base = (unit === 'month' || unit === 'year') ? new Date(Date.UTC(y, m - 1, Math.min(d, dim))) : new Date(Date.UTC(y, m - 1, d));
+  const ds = `${String(base.getUTCFullYear()).padStart(4, '0')}-${pad(base.getUTCMonth() + 1)}-${pad(base.getUTCDate())}`;
+  return A.localToJD(ds, `${pad(t.h)}:${pad(t.mi)}`, T.tz).jd;
+}
+function trCtlHTML() {
+  const units = [['Рік', 'year'], ['Місяць', 'month'], ['Тиждень', 'week'], ['День', 'day'], ['Година', 'hour'], ['10 хв', 'min10'], ['1 хв', 'min1']];
+  const nm = id => pname(id);
+  return `<div class="card trctl"><h2>Дата й час транзитів</h2>
+  <div class="dtrow"><label class="fld"><span>Дата</span><input id="t-date" type="date" min="1800-01-01" max="2100-12-31"></label><label class="fld"><span>Час</span><input id="t-time" type="time"></label><label class="fld tzf"><span>Часовий пояс</span><input id="t-tz" type="text" list="tzl" placeholder="Europe/Kyiv"></label><button type="button" class="btn" id="t-now">Сьогодні</button></div>
+  <datalist id="tzl"><option value="Europe/Kyiv"><option value="Europe/Moscow"><option value="Europe/Minsk"><option value="America/Toronto"><option value="America/New_York"><option value="Europe/Warsaw"><option value="Europe/London"><option value="UTC"></datalist>
+  <div id="t-tzerr" class="small bad" hidden></div>
+  <div class="steps">${units.map(u => `<div class="stp"><span>${u[0]}</span><button type="button" data-u="${u[1]}" data-d="-1" aria-label="${u[0]} назад">◀</button><button type="button" data-u="${u[1]}" data-d="1" aria-label="${u[0]} вперед">▶</button></div>`).join('')}</div>
+  <details class="more2" open><summary>Фільтри й орбіси</summary>
+  <div class="flt"><b>Швидкість</b> <span class="seg" id="t-speed"><button type="button" data-sp="all">Усі</button><button type="button" data-sp="fast">Швидкі</button><button type="button" data-sp="slow">Повільні</button></span></div>
+  <div class="flt"><b>Транзитні планети</b> ${TR.TBODIES.map(id => `<button type="button" class="tg" data-tp="${id}">${gl(id)} ${nm(id)}</button>`).join('')}</div>
+  <div class="flt"><b>Аспекти</b> ${TR.TASP.map(a => `<button type="button" class="tg" data-ta="${a}">${TASYM[a]} ${TANAME[a]}</button>`).join('')}</div>
+  <div class="flt"><b>До натальних</b> <button type="button" class="tg" data-tg="planets">Планети</button><button type="button" class="tg" data-tg="angles">ASC, DSC, MC, IC</button><button type="button" class="tg" data-tg="nodes">Вузли</button></div>
+  <div class="flt"><b>Орбіси, °</b> ${TR.TASP.map(a => `<label class="orbin">${TASYM[a]} <input type="number" min="0.1" max="10" step="0.1" data-o="${a}" aria-label="Орбіс: ${TANAME[a]}"></label>`).join('')}</div>
+  <div class="small muted">Для транзитного Місяця орбіс вдвічі менший. Для натальних вузлів і всіх точок діють ті самі орбіси.</div>
+  </details></div><div id="trout"></div>`;
+}
+function syncCtl() {
+  const t = A.jdToLocal(T.jd, T.tz, null);
+  $('#t-date').value = `${String(t.y).padStart(4, '0')}-${pad(t.m)}-${pad(t.d)}`; $('#t-time').value = `${pad(t.h)}:${pad(t.mi)}`; if (document.activeElement !== $('#t-tz')) $('#t-tz').value = T.tz;
+  $$('[data-tp]').forEach(b => b.classList.toggle('on', T.planets.includes(b.dataset.tp)));
+  $$('[data-ta]').forEach(b => b.classList.toggle('on', T.aspects.includes(b.dataset.ta)));
+  $$('[data-tg]').forEach(b => b.classList.toggle('on', !!T.tg[b.dataset.tg]));
+  $$('[data-sp]').forEach(b => b.classList.toggle('on', b.dataset.sp === T.speed));
+  $$('[data-o]').forEach(i => { if (document.activeElement !== i) i.value = T.orbs[i.dataset.o]; });
+  $('#t-period') && ($('#t-period').value = String(T.period));
+}
+function schedule() { clearTimeout(trTimer); trTimer = setTimeout(updateTransit, 90); }
+function bindCtl() {
+  const r = $('#right');
+  r.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b || mode !== 'tr') return;
+    if (b.dataset.u) { T.jd = stepJD(b.dataset.u, +b.dataset.d); syncCtl(); schedule(); }
+    else if (b.id === 't-now') { T.jd = TR.nowJD(); syncCtl(); schedule(); }
+    else if (b.dataset.tp) { const id = b.dataset.tp; T.planets = T.planets.includes(id) ? T.planets.filter(x => x !== id) : T.planets.concat(id); T.speed = 'custom'; saveT(); syncCtl(); schedule(); }
+    else if (b.dataset.ta) { const id = b.dataset.ta; T.aspects = T.aspects.includes(id) ? T.aspects.filter(x => x !== id) : T.aspects.concat(id); saveT(); syncCtl(); schedule(); }
+    else if (b.dataset.tg) { T.tg[b.dataset.tg] = !T.tg[b.dataset.tg]; saveT(); syncCtl(); schedule(); }
+    else if (b.dataset.sp) { const moon = T.planets.includes('moon'); T.speed = b.dataset.sp; const base = b.dataset.sp === 'fast' ? TR.FASTB.filter(x => x !== 'moon') : b.dataset.sp === 'slow' ? TR.SLOWB : TR.TBODIES.filter(x => x !== 'moon'); T.planets = base.concat(moon ? ['moon'] : []); saveT(); syncCtl(); schedule(); }
+    else if (b.id === 't-copy') copyText(trReport());
+  });
+  r.addEventListener('change', e => {
+    const t = e.target; if (mode !== 'tr') return;
+    if (t.id === 't-date' || t.id === 't-time') { if ($('#t-date').value && $('#t-time').value) { T.jd = A.localToJD($('#t-date').value, $('#t-time').value, T.tz).jd; schedule(); } }
+    else if (t.id === 't-tz') { const v = t.value.trim(); const er = $('#t-tzerr'); if (tzOK(v)) { er.hidden = true; const keep = A.jdToLocal(T.jd, T.tz, null); T.tz = v; saveT(); T.jd = A.localToJD(`${String(keep.y).padStart(4, '0')}-${pad(keep.m)}-${pad(keep.d)}`, `${pad(keep.h)}:${pad(keep.mi)}`, T.tz).jd; syncCtl(); schedule(); } else { er.textContent = 'Невідомий часовий пояс. Приклад: Europe/Kyiv, America/Toronto.'; er.hidden = false; } }
+    else if (t.dataset.o) { const v = parseFloat(t.value); if (v > 0 && v <= 10) { T.orbs[t.dataset.o] = v; saveT(); schedule(); } }
+    else if (t.id === 't-period') { T.period = +t.value; saveT(); schedule(); }
+  });
+}
+function targetList(natal) { const L = []; if (T.tg.planets) L.push('sun', 'moon', 'mercury', 'venus', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto'); if (T.tg.nodes) L.push('node', 'snode'); if (T.tg.angles && !natal.unk) L.push('asc', 'dsc', 'mc', 'ic'); return L; }
+let trState = null;
+function updateTransit() {
+  if (mode !== 'tr' || !current) return;
+  const natal = current.ch, meanNode = current.f.node === 'mean';
+  const tc = TR.chartAt(Object.assign({}, natal, { hsys: current.f.hsys }), T.jd, meanNode);
+  const targets = targetList(natal);
+  const cfg = { planets: T.planets, aspects: T.aspects, orbs: T.orbs, targets, meanNode };
+  const act = TR.activeAspects(natal, T.jd, cfg);
+  const to = T.jd + T.period, cal = TR.exactCalendar(natal, T.jd, to, cfg);
+  trState = { tc, act, cal, targets };
+  $('#left').innerHTML = trLeft(natal, tc, act);
+  $('#trout').innerHTML = trRight(natal, tc, act, cal);
+  bindTrOut(); const pp = $('#t-period'); if (pp) pp.value = String(T.period);
+  const y = A.jdToLocal(T.jd, T.tz, null).y; $('#t-range').hidden = !(y < 1800 || y > 2050);
+}
+function trLeft(natal, tc, act) {
+  const asp = act.map(x => ({ a: x.body, b: x.target, asp: x.asp, orb: x.orb }));
+  const w = wheel(natal, { outer: tc, aspects: asp, aLookup: (a, i) => i === 0 ? A.getBody(tc, a.a) : A.getBody(natal, a.b), keepHouses: false });
+  const rows = TR.TBODIES.map(id => {
+    const b = A.getBody(tc, id); if (!b) return ''; const h = TR.houseOfTr(natal, b.lon); const sp = b.speed;
+    return `<tr><td>${gl(id)} ${pname(id)}</td><td>${fmtLon(b.lon)}</td><td>${b.retro ? '<span class="bad">R</span>' : ''}</td><td>${h || '—'}</td><td class="muted">${sp >= 0 ? '+' : '−'}${Math.abs(sp).toFixed(3)}°/доб</td></tr>`;
+  }).join('');
+  return `<div class="wheelwrap">${w}</div>
+  <div class="chips"><span class="chip"><i class="dot nat"></i> натальні — внутрішнє коло</span><span class="chip"><i class="dot tr"></i> транзитні — зовнішнє коло</span><span class="chip">${esc(fmtDT(T.jd))} (${esc(T.tz)})</span><span class="chip">${esc(A.HOUSE_SYSTEMS[current.f.hsys])}</span></div>
+  ${natal.unk ? '<div class="warn">Час народження невідомий: будинки та кути натальної карти не показано.</div>' : ''}
+  <div id="t-range" class="warn" hidden>Дата поза діапазоном 1800–2050: точність розрахунку знижена.</div>
+  <div class="card"><h2>Транзитні планети</h2><div class="scrollx"><table class="t"><thead><tr><th>Планета</th><th>Позиція</th><th></th><th>Натальний буд.</th><th>Швидкість</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+}
+function exactCell(x) {
+  if (!x.exacts.length) return '<span class="muted">у межах цього вікна точного проходу немає</span>';
+  return x.exacts.map(e => `<div class="${e.jd < T.jd ? 'past' : 'fut'}">${esc(fmtDT(e.jd))}${e.retro ? ' <span class="bad">R</span>' : ''} ${e.jd < T.jd ? '✓' : ''}</div>`).join('');
+}
+function periodCell(x) { return `${x.clipS ? '≤ ' : ''}${esc(fmtDT(x.start))} — ${x.clipE ? '≥ ' : ''}${esc(fmtDT(x.end))}`; }
+function trRight(natal, tc, act, cal) {
+  let h = '';
+  h += `<section class="sec"><h2>Активні транзити <span class="cnt">${act.length}</span></h2>`;
+  if (!act.length) h += '<div class="card"><p>На вибрану дату немає аспектів у межах заданих орбісів і фільтрів.</p></div>';
+  else {
+    const rows = act.map(x => { const b = A.getBody(tc, x.body), th = TR.houseOfTr(natal, b.lon), kind = kindOf(x.asp);
+      return `<tr class="asp" tabindex="0" data-k="${x.body}|${x.target}|${x.asp}"><td>${gl(x.body)} ${pname(x.body)}${x.retro ? ' <span class="bad">R</span>' : ''}</td><td>${fmtLon(x.lon)}</td><td>${th || '—'}</td><td class="${kind}"><span class="g">${TASYM[x.asp]}</span> ${TANAME[x.asp]}</td><td>${gl(x.target)} ${pname(x.target)}</td><td>${fmtOrb(x.orb)}</td><td>${x.applying ? 'сходиться' : 'розходиться'}${x.orb < 0.1 ? ' · точний' : ''}</td><td>${exactCell(x)}<div class="per">Період: ${periodCell(x)}</div></td></tr>`; }).join('');
+    h += `<div class="card"><div class="scrollx"><table class="t tt"><thead><tr><th>Транзит</th><th>Позиція</th><th>Буд.</th><th>Аспект</th><th>До натальної</th><th>Орбіс</th><th>Стан</th><th>Точний аспект і період дії</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="small muted">«✓» означає, що точний прохід уже відбувся. «R» вказує на ретроградний рух у момент точності. Період дії визначено за вибраним орбісом: від входу в орбіс до виходу з урахуванням повторних проходів. Знак «≤» або «≥» означає, що межу вікна пошуку досягнуто.</p>
+    <div class="btnrow"><button class="btn sec" id="t-copy" type="button">Копіювати транзити</button></div></div>`;
+  }
+  h += '</section>';
+  if (act.length) {
+    h += `<section class="sec"><h2>Пояснення транзитів</h2><p class="hint">Наведіть вказівник на рядок або картку, щоб побачити лінію на карті.</p>`;
+    for (const x of act) {
+      const b = A.getBody(tc, x.body), th = TR.houseOfTr(natal, b.lon), nb = A.getBody(natal, x.target), nh = natal.unk || ['asc', 'dsc', 'mc', 'ic'].includes(x.target) ? null : (nb && nb.house);
+      const kind = kindOf(x.asp), tag = KINDTAG[kind] || KINDTAG.neutral;
+      h += `<article class="card asp" tabindex="0" data-k="${x.body}|${x.target}|${x.asp}"><div class="ttl"><span class="sym ${kind}">${gl(x.body)} ${TASYM[x.asp]} ${gl(x.target)}</span> ${pname(x.body)} — ${TANAME[x.asp]} — ${pname(x.target)}</div>
+      <div class="meta"><span class="chip ${tag[1]}">${tag[0]}</span><span class="chip">орбіс ${fmtOrb(x.orb)}</span><span class="chip">${x.applying ? 'сходиться' : 'розходиться'}</span>${x.exacts.length > 1 ? `<span class="chip acc">${x.exacts.length} точні проходи</span>` : ''}</div>
+      <p>${esc(I.transitText(x, th, nh))}</p></article>`;
+    }
+    h += '</section>';
+  }
+  const per = [[1, '1 доба'], [7, '7 діб'], [30, '30 діб'], [90, '90 діб'], [365, '1 рік']];
+  h += `<section class="sec"><h2>Календар точних аспектів <span class="cnt">${cal.length}</span></h2><div class="card"><label class="fld per"><span>Період від вибраної дати</span><select id="t-period">${per.map(p => `<option value="${p[0]}">${p[1]}</option>`).join('')}</select></label>`;
+  const lim = 400, shown = cal.slice(0, lim);
+  if (!cal.length) h += '<p class="muted">У цьому періоді точних аспектів за вибраними фільтрами немає.</p>';
+  else {
+    const rows = shown.map(e => { const kind = kindOf(e.asp); return `<tr class="asp" data-k="${e.body}|${e.target}|${e.asp}"><td>${esc(fmtDT(e.jd))}</td><td>${gl(e.body)} ${pname(e.body)}${e.retro ? ' <span class="bad">R</span>' : ''}</td><td class="${kind}"><span class="g">${TASYM[e.asp]}</span> ${TANAME[e.asp]}</td><td>${gl(e.target)} ${pname(e.target)}</td><td>${fmtLon(e.lon)}</td></tr>`; }).join('');
+    h += `<div class="scrollx"><table class="t"><thead><tr><th>Дата й час</th><th>Транзит</th><th>Аспект</th><th>Натальна точка</th><th>Позиція</th></tr></thead><tbody>${rows}</tbody></table></div>${cal.length > lim ? `<p class="small muted">Показано перші ${lim} подій. Зменште період або змініть фільтри.</p>` : ''}`;
+  }
+  h += '</div></section>';
+  h += `<section class="sec"><div class="card small muted"><b>Про точність.</b> Положення планет обчислює власний рушій AstroDesk (теорії Meeus/Standish, тропічний зодіак, вибрана система будинків натальної карти). Звірка з Swiss Ephemeris дає розбіжність до кількох секунд дуги для швидких планет і до пів-хвилини дуги для Нептуна й Плутона, тому час точного аспекту повільних планет може відрізнятися на години. Транзити рахуються на вибраний момент у вказаному часовому поясі.</div></section>`;
+  return h;
+}
+function bindTrOut() {
+  $$('#right .asp, #trout .asp').forEach(el => { if (el.dataset.b) return; el.dataset.b = 1;
+    el.addEventListener('mouseenter', () => highlight(el.dataset.k)); el.addEventListener('mouseleave', () => highlight(null)); el.addEventListener('focus', () => highlight(el.dataset.k)); el.addEventListener('blur', () => highlight(null)); });
+  $$('#left [data-pl]').forEach(g => g.addEventListener('click', () => { const id = g.getAttribute('data-pl').split(':')[1]; highlightPlanet(g.getAttribute('data-pl')); }));
+}
+function highlightPlanet(tagId) {
+  const rows = $$('#trout tbody tr[data-k]'); const [tag, id] = tagId.split(':');
+  const hit = rows.find(r => (tag === 'o' ? r.dataset.k.split('|')[0] === id : r.dataset.k.split('|')[1] === id)); if (hit) { hit.scrollIntoView({ behavior: 'smooth', block: 'center' }); hit.classList.add('flash'); setTimeout(() => hit.classList.remove('flash'), 1400); }
+}
+function trReport() {
+  const L = [`Транзити на ${fmtDT(T.jd)} (${T.tz})`, `Натал: ${current.f.name || 'Без імені'}, ${current.f.date.split('-').reverse().join('.')} ${current.f.unk ? '' : current.f.time}, ${current.label}`, ''];
+  if (!trState) return L.join('\n');
+  for (const x of trState.act) L.push(`${pname(x.body)}${x.retro ? ' R' : ''} ${fmtLonText(x.lon)} — ${TANAME[x.asp]} — натальний ${pname(x.target)}; орбіс ${fmtOrb(x.orb)}, ${x.applying ? 'сходиться' : 'розходиться'}; точно: ${x.exacts.map(e => fmtDT(e.jd) + (e.retro ? ' R' : '')).join('; ') || '—'}; період: ${fmtDT(x.start)} — ${fmtDT(x.end)}`);
+  return L.join('\n');
+}
+function setMode(m) {
+  mode = m; $('#m-nat').classList.toggle('on', m === 'nat'); $('#m-tr').classList.toggle('on', m === 'tr'); $('#m-nat').setAttribute('aria-pressed', m === 'nat'); $('#m-tr').setAttribute('aria-pressed', m === 'tr');
+  if (!current) return;
+  if (m === 'tr') { T.jd = TR.nowJD(); $('#right').innerHTML = trCtlHTML(); syncCtl(); updateTransit(); }
+  else render(current);
+}
+let ctlBound = false;
+function initTransits() { if (ctlBound) return; ctlBound = true; bindCtl(); $('#m-nat').addEventListener('click', () => setMode('nat')); $('#m-tr').addEventListener('click', () => { if (!current) { submit(); } if (current) setMode('tr'); }); }
+
 /* ---------------- події ---------------- */
 function bindResult() {
   $$('.asp').forEach(el => {
@@ -302,7 +466,7 @@ function bindResult() {
     el.addEventListener('mouseenter', on); el.addEventListener('mouseleave', off); el.addEventListener('focus', on); el.addEventListener('blur', off);
     el.addEventListener('click', () => { const k = el.dataset.k; el.classList.toggle('pin'); $$('.asp.pin').forEach(x => { if (x !== el) x.classList.remove('pin'); }); pinned = el.classList.contains('pin') ? k : null; highlight(pinned); });
   });
-  $$('#left [data-pl]').forEach(g => g.addEventListener('click', () => { const id = g.getAttribute('data-pl').split(':')[1]; const t = $('#pl-' + id); if (t) { t.scrollIntoView({ behavior: 'smooth', block: 'center' }); t.classList.add('flash'); setTimeout(() => t.classList.remove('flash'), 1400); } }));
+  $$('#left [data-pl]').forEach(g => g.addEventListener('click', () => { if (mode === 'tr') return; const id = g.getAttribute('data-pl').split(':')[1]; const t = $('#pl-' + id); if (t) { t.scrollIntoView({ behavior: 'smooth', block: 'center' }); t.classList.add('flash'); setTimeout(() => t.classList.remove('flash'), 1400); } }));
   $('#b-copy').onclick = () => copyText(textReport(current));
   $('#b-print').onclick = () => window.print();
   $('#b-self').onclick = () => { $('#self-out').innerHTML = renderSelfTest().html; };
@@ -315,7 +479,7 @@ function highlight(k) {
   if (!k) { svg.classList.remove('hl'); return; }
   svg.classList.add('hl'); const [a, b] = k.split('|');
   const ln = svg.querySelector(`line[data-k="${k}"]`); if (ln) ln.classList.add('on');
-  [a, b].forEach(id => { const g = svg.querySelector(`[data-pl="n:${id}"]`); if (g) g.classList.add('on'); });
+  const pa = mode === 'tr' ? 'o' : 'n'; [[pa, a], ['n', b]].forEach(([tg, id]) => { const g = svg.querySelector(`[data-pl="${tg}:${id}"]`); if (g) g.classList.add('on'); });
 }
 function copyText(txt) {
   const done = () => toast('Скопійовано'), fb = () => { const ta = document.createElement('textarea'); ta.value = txt; ta.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (e) { toast('Не вдалося скопіювати'); } ta.remove(); };
@@ -378,6 +542,7 @@ function init() {
     $('#f-name').value = 'Приклад'; $('#f-date').value = '1985-06-15'; $('#f-time').value = '10:30'; pickCity(CITIES.find(c => c.name === 'Харків') || CITIES[0]);
     submit(); $('#exnote').hidden = false;
   }
+  initTransits();
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
